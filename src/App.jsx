@@ -1167,7 +1167,7 @@ function ProductManager() {
     setUploading(true);
     for (const file of files) {
       try {
-        const url = await uploadImageToStorage(file, "products", 500);
+        const url = await uploadImageToStorage(file, "products", 1200);
         setForm(f => ({ ...f, images: [...f.images, url], image: f.image || url }));
       } catch (err) {
         console.error("Upload failed:", err);
