@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -809,6 +809,32 @@ function OrderModal({ product, onClose }) {
   );
 }
 
+// Shop card photo area for products with more than one photo:
+// arrows, dots and swipe let shoppers flip through every photo without leaving the Shop.
+function ShopCardImages({ product }) {
+  const images = product.images;
+  const start = Math.max(0, images.indexOf(product.image));
+  const [idx, setIdx] = useState(start);
+  const touchX = useRef(null);
+  const count = images.length;
+  const go = (delta, e) => { if (e) e.stopPropagation(); setIdx(i => (i + delta + count) % count); };
+  const arrow = (side) => ({ position: "absolute", top: "50%", [side]: 10, transform: "translateY(-50%)", width: 36, height: 36, minHeight: 36, padding: 0, borderRadius: "50%", border: "none", background: "rgba(255,255,255,0.88)", color: COLORS.text, fontSize: 20, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(45,36,56,0.25)", zIndex: 1 });
+  return (
+    <div style={{ height: 220, overflow: "hidden", position: "relative", touchAction: "pan-y" }}
+      onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+      onTouchEnd={(e) => { if (touchX.current === null) return; const dx = e.changedTouches[0].clientX - touchX.current; touchX.current = null; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
+      <img src={images[idx]} alt={`${product.name} — photo ${idx + 1} of ${count}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      <button aria-label="Previous photo" onClick={(e) => go(-1, e)} style={arrow("left")}>‹</button>
+      <button aria-label="Next photo" onClick={(e) => go(1, e)} style={arrow("right")}>›</button>
+      <div style={{ position: "absolute", bottom: 10, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 6, zIndex: 1 }}>
+        {images.map((_, i) => (
+          <span key={i} role="button" aria-label={`Show photo ${i + 1}`} onClick={(e) => { e.stopPropagation(); setIdx(i); }} style={{ width: 9, height: 9, minHeight: 9, borderRadius: "50%", cursor: "pointer", background: i === idx ? COLORS.white : "rgba(255,255,255,0.55)", boxShadow: "0 0 0 1px rgba(45,36,56,0.35)" }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Shop() {
   const [filter, setFilter] = useState("All");
   const [orderProduct, setOrderProduct] = useState(null);
@@ -835,7 +861,9 @@ function Shop() {
         {filtered.map((p) => (
           <div key={p.id} style={{ background: COLORS.white, borderRadius: 20, overflow: "hidden", boxShadow: `0 4px 24px ${COLORS.shadow}`, transition: "transform 0.3s, box-shadow 0.3s", cursor: "pointer", position: "relative" }} onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-6px)"; e.currentTarget.style.boxShadow = `0 12px 40px ${COLORS.shadow}`; }} onMouseLeave={(e) => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = `0 4px 24px ${COLORS.shadow}`; }}>
             {p.status === "sold" && <div style={{ position: "absolute", top: 16, right: 16, zIndex: 2, fontFamily: "'Nunito', sans-serif", fontSize: 11, fontWeight: 800, letterSpacing: "0.15em", color: COLORS.white, background: "rgba(45,36,56,0.75)", padding: "5px 14px", borderRadius: 50, textTransform: "uppercase" }}>Sold</div>}
-            {(p.image && (p.image.startsWith("data:") || p.image.startsWith("http"))) ? (
+            {(Array.isArray(p.images) && p.images.length > 1) ? (
+              <ShopCardImages product={p} />
+            ) : (p.image && (p.image.startsWith("data:") || p.image.startsWith("http"))) ? (
               <div style={{ height: 220, overflow: "hidden" }}><img src={p.image} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>
             ) : p.imgIdx !== undefined ? (
               <div style={{ height: 220, overflow: "hidden" }}><img src={DRAGON_EYE_IMAGES[p.imgIdx]} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>
